@@ -1,7 +1,7 @@
 # dsh-ruleset
 
 **Turn working rules into observable evidence: one policy drives both prompt injection and three-value auditing.**
-Current version `0.3.1` (published on npm).
+Current version `0.3.2` (published on npm; 0.3.2 is a docs-only release).
 
 > It audits **agent behaviour**, not plugin quality. For plugin conformance use `PerryLink/dsh-standards` (ENTRY/FLOW/BOOST).
 
