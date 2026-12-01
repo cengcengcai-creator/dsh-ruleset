@@ -1,76 +1,179 @@
-<div align="center">
-
-[![npm version](https://img.shields.io/npm/v/dsh-ruleset.svg)](https://www.npmjs.com/package/dsh-ruleset)
-[![npm downloads](https://img.shields.io/npm/dw/dsh-ruleset.svg)](https://www.npmjs.com/package/dsh-ruleset)
-[![license](https://img.shields.io/npm/l/dsh-ruleset.svg)](LICENSE)
-[![test](https://github.com/cengcengcai-creator/dsh-ruleset/actions/workflows/test.yml/badge.svg)](https://github.com/cengcengcai-creator/dsh-ruleset/actions/workflows/test.yml)
-
-</div>
-
 # dsh-ruleset
 
-**Behavioral rule compliance for DSH — one policy file drives both prompt injection and evidence-backed three-value checks.**
+**Turn working rules into observable evidence: one policy drives both prompt injection and three-value auditing.**
+Current version `0.3.1` (published on npm).
 
-> Audits **agent behavior**, not plugin quality. For plugin conformance, see `PerryLink/dsh-standards` (ENTRY/FLOW/BOOST).
+> It audits **agent behaviour**, not plugin quality. For plugin conformance use `PerryLink/dsh-standards` (ENTRY/FLOW/BOOST).
 
-## Relationship to the methodology
+---
 
-The four-tier enforcement model (interception / exit gate / detection / prompt-only) and the "detectable is not blocked" rule live in [`agent-rule-enforcement`](https://github.com/cengcengcai-creator/agent-rule-enforcement). **This package is the detection tier**: it measures behaviour against logs and never claims to block anything.
+## The problem
 
-Interop: `lib/export.js` emits a generic JSONL event log (`ts` / `session` / `tool` / `ok` / `checkpoint` / `outcome`), which `audit_events.py` from that repo consumes directly. Verified: 1,138 events → 40 task segments → `long_task_without_checkpoint` 15/40.
+Writing a rule down is not the same as following it. Most plugins either inject rules into the prompt (nobody knows if they are obeyed) or measure usage and context (nobody measures compliance). The missing middle is: **did the agent actually do what the rules say?**
 
-## Why
+`dsh-ruleset` uses one `policy.yaml` for two jobs:
 
-Most rule plugins inject text. Most audit plugins measure tooling. Neither answers: *did the agent follow the rules it was told?*
+1. **inject** — render rules into a system-prompt section, hot-reloaded, deduped against `AGENTS.md`
+2. **audit** — read native DSH session events and score each rule `pass / warn / violation / stat / unknown`, with every verdict pointing back to a `seq` or file path
 
-`dsh-ruleset` keeps one source of truth (`policy.yaml`):
+Two hard contracts:
 
-1. **inject** — rule text into the system prompt, hot-reloaded on file change
-2. **observe** — rule-by-rule verdicts: `pass` / `violation` / `unknown`, each pointing back to a `seq` or file
+1. `unknown` is never read as `pass`
+2. every violation must point at evidence; if it cannot, no verdict is given
 
-Contract: **`unknown` is never read as `pass`** (no data source or too few samples stays `unknown`).
+---
 
-## Install
+## Scope
+
+**Good fit**
+
+1. You already have `AGENTS.md` or `policy.yaml` rules and want to know if they are followed
+2. You need to explain “why was yesterday fine and today worse” — baselines and significance tests stop noise from reading as regression
+3. You want pre-execution approval on red lines (delete / outbound / credentials)
+
+**Poor fit**
+
+1. Rule-library management (which rules apply, categories, syncing into AGENTS) — that is a different tool class
+2. Full interception of every violation — only red lines get a pre-execute gate; the rest is detection
+3. Teams unwilling to write structured rules — prose rules can be extracted but not automatically turned into predicates
+
+---
+
+## In order of use
+
+### 1. Install
 
 ```bash
-# from npm
+# npm (recommended since 0.3.1)
 dsh plugin --profile web add dsh-ruleset
 
 # or straight from GitHub
 dsh plugin --profile web add github:cengcengcai-creator/dsh-ruleset
 ```
 
-## Status
+Restart the host afterwards (desktop app, or the web/headless process).
 
-Functional, self-hosted, no npm account needed — install straight from GitHub.
+### 2. Confirm it loaded
 
-What it does today:
+1. A **Ruleset** icon appears in the sidebar and the panel opens
+2. `ruleset_audit` returns a report instead of an error
+3. When there is no data yet the panel says so explicitly — it never fakes a blank success
 
-1. **Write rules in one sentence** — a model turns it into a predicate you can adjust (`/api/dsh-ruleset/parse`, deterministic fallback included).
-2. **Three tiers** — redline / hard / soft, injected in that order so hard rules are not buried.
-3. **Judge behaviour** — 15 predicate types over native DSH events (approvals, sandbox modes, jobs, turns, file writes), never regex-guessing what the platform already records.
-4. **Gate red lines** — a `tools/pre-execute` guard returns `ask` for `sudo`, `chmod 777`, `curl | sh`, system-path writes, credential-shaped strings. Hits are logged to `.ruleset/guard.log`.
-5. **Keep findings honest** — per-finding lifecycle (`open/fixed/accepted/false_positive/superseded`), false positives subtract from hit counts and are never deleted.
-6. **Compare against a baseline** — two-proportion z-test (ported from OpenClaw's `audit-verdict.py`); `|z| < 1.96` is reported as "no meaningful change" instead of red.
-7. **Verify what reached the model** — every distinct injected rule text is fingerprinted into `.ruleset/injected.log`.
-8. **Own nothing** — `AGENTS.md` is read-only; `policy.yaml` is written only on explicit user action, always after a backup; one-click rollback and export are built in.
+### 3. Decide where rules come from
 
-Rule hygiene (`/api/dsh-ruleset/hygiene`): duplicates, conflicts, rules without predicates, token cost, bind coverage per tier.
+1. **`policy.yaml`** (explicit path → env var → `~/.dsh/workspace/policy.yaml`) — used as-is
+2. **only `AGENTS.md`** — extracted into a draft: injected, never judged, every rule marked “draft unconfirmed”
+3. **neither** — everything `unknown`, and the report says “no rule source”
 
-Rule advice (`ruleset_advice`): checks that a predicate can be evaluated *before* work starts (not after the turn ends), that exemptions are written down, that the audited object is scoped, and that numbers have a provenance — every suggestion can be adopted in one click. The new-rule form gives the same hints live while you type.
+```bash
+node scripts/extract.mjs AGENTS.md policy.draft.yaml
+```
 
-Tests: `npm test` — 20 cases (validation, predicates, extraction, dedupe, plugin-load smoke, guard behaviour).
+### 4. Write the first rule
 
-Known limits: no hot reload (host restart required), client-side slot props are not inspectable, model judging is advisory only (not calibrated with kappa yet).
+1. Type one sentence in the panel (e.g. “ask me before deleting anything outside the workspace”)
+2. “Generate predicate” calls `ruleset_parse`: the model turns the sentence into a `bind` **and** explains what it will actually check
+3. Keep it, or pick a predicate type manually
+
+Sixteen predicate types: `path-boundary` · `field-presence` · `count-threshold` · `turn-condition` · `sequence-order` · `requires` · `duration` · `metric` · `regex` · `never` · `per-turn-cap` · `wal` · `change-gate` · `bypass` · `explain-first` · `doc-refs`
+
+`ruleset_advice` checks each rule before you save: is the predicate evaluable **before** the action, are exemptions stated, does every threshold have provenance, is the object narrow enough. `policy.yaml` is backed up before every write and can be rolled back.
+
+### 5. Rule hygiene
+
+`ruleset_hygiene` reports duplicates, rules with no predicate, oversized rules, token cost, and predicate coverage by tier (red line / hard / soft).
+Coverage is not a KPI: soft rules are *supposed* to stay prompt-only.
+
+### 6. Run an audit
+
+```text
+ruleset_audit { window_hours: 720 }
+```
+
+Each rule gets a status, hits / base / rate, evidence, findings, and a significance comparison against the stored baseline (two-proportion z-test).
+
+### 7. The panel
+
+Rules list, edit/create, predicate generation, hygiene, audit, trends, finding triage, backups. Panel and tools share one implementation (`lib/service.js`), so they never disagree.
+
+### 8. Triage findings instead of deleting them
+
+`open / fixed / accepted / false_positive / superseded`. False positives are marked, never deleted, so the baseline still accounts for them.
+
+### 9. Baselines
+
+The first audit becomes the baseline. Later audits report “significantly worse / better / no significant difference / insufficient sample”. Insufficient sample is INCONCLUSIVE, never “unchanged”.
+
+### 10. Red-line guard (optional)
+
+Red-line rules can ask for approval at `tools/pre-execute`; a refusal blocks the action. Only red lines are gated — blanket interception belongs to the host sandbox.
+
+### 11. Export, backup, rollback, uninstall
+
+`ruleset_export` emits JSONL consumable by external auditors; `.ruleset/backups/` snapshots every policy write; uninstalling restores the prompt exactly, because `AGENTS.md` is never modified.
+
+---
+
+## Tools and routes
+
+Tools: `ruleset_audit` · `ruleset_init` · `ruleset_parse` · `ruleset_advice` · `ruleset_introspect` · `ruleset_playbook`.
+
+Routes: `/api/dsh-ruleset/{report,audit,rules,add-rule,update-rule,remove-rule,parse,suggest,advise,apply-advice,hygiene,dedupe,baseline,finding-status,guard-log,injected,introspect,judge,export,backups,restore,init,set-tier,predicates}`.
+
+---
+
+## Measured effect (this machine, 2026-12-01)
+
+Sample: 29 sessions / 587 turns / 2,405 commands / 71 file writes over 720 hours; 25 rules.
+
+| Metric | Value |
+|---|---|
+| Verdicts | pass 9, violation 2, warn 4, stat 4, unknown 6 |
+| Predicate coverage | 0.92 |
+| Machine-decided share | 0.76 |
+| Tests | 20 passing |
+
+Typical problems it catches: out-of-workspace deletion without approval, rules with no predicate, duplicate rules, thresholds without provenance.
+
+---
+
+## Expectations
+
+1. **First run**: see your coverage, which rules are permanently `unknown`, which are duplicated
+2. **After a week**: baselines become meaningful, so you see trends rather than single-day noise
+3. **Do not expect**: it will not make your agent obedient; it makes obedience visible
+
+---
+
+## Limitations
+
+1. **Chat-level approvals are invisible** — “yes, go ahead” in conversation is not an approval record; such commands read as unconfirmed
+2. **Semantic rules stay unknown** — by design, not unfinished
+3. **The model judge is uncalibrated** — reference only, no kappa study
+4. **No hot reload of plugin code** — restart the host
+5. **Historical files are split as legacy** by mtime, so past violations are not retro-judged
+6. **Client slot props cannot be queried** — panel layout follows the known slot contract and may need updating after host upgrades
+7. **No interception claim** beyond the red-line guard
+
+---
+
+## Design principles
+
+1. One policy drives injection and judging, so the two can never drift apart
+2. Three-value contract: `unknown` is not `pass`; no evidence means no verdict
+3. The plugin never owns your files: `AGENTS.md` read-only, `policy.yaml` written only on explicit action, always backed up
+4. Pluggable: registration goes through `effect`; uninstalling restores the prompt
+5. Injection is deduped against `AGENTS.md`
+
+---
+
+## Methodology and origin
+
+The four-tier enforcement model (interception / exit gate / detection / prompt-only) and “detectable is not blocked” live in [agent-rule-enforcement](https://github.com/cengcengcai-creator/agent-rule-enforcement); this package is the detection tier. Its JSONL export is consumed directly by that repo's `audit_events.py`.
+
+Developed by an **AI agent** through real operation and correction against failures, not hand-authored as a prompt template.
 
 ## Community listings
 
-Listed:
-
-1. **Included** — [awesome-dsh-plugin/awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) under *Security & Permissions* (merged 2026-11-18 via [PR #16379](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/16379)); this list also powers the in-app plugin market index.
-
-Pending review:
-
-1. [kejixiaoliang/awesome-dsh-plugins](https://github.com/kejixiaoliang/awesome-dsh-plugins/pull/223) — health checks / diagnostics / audit category
-
-Published on npm: [`dsh-ruleset`](https://www.npmjs.com/package/dsh-ruleset).
+1. [awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) (security, merged)
+2. [kejixiaoliang/awesome-dsh-plugins](https://github.com/kejixiaoliang/awesome-dsh-plugins/pull/223) (PR pending)
