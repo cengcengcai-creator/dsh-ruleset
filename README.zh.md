@@ -1,7 +1,7 @@
 # dsh-ruleset
 
 **把「工作纪律」变成可观测证据：一份 policy 同时驱动提示词注入与三值审计。**
-当前版本 `0.3.1`（npm 已发布）。
+当前版本 `0.3.2`（npm 已发布；0.3.2 为文档版，仅更新 README）。
 
 > 审计的是 **agent 的行为**，不是插件的质量。插件规范请用 `PerryLink/dsh-standards`（ENTRY/FLOW/BOOST）。
 
