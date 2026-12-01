@@ -1,142 +1,224 @@
-<div align="center">
-
-[![npm 版本](https://img.shields.io/npm/v/dsh-ruleset.svg)](https://www.npmjs.com/package/dsh-ruleset)
-[![npm 周下载](https://img.shields.io/npm/dw/dsh-ruleset.svg)](https://www.npmjs.com/package/dsh-ruleset)
-[![许可证](https://img.shields.io/npm/l/dsh-ruleset.svg)](LICENSE)
-[![测试](https://github.com/cengcengcai-creator/dsh-ruleset/actions/workflows/test.yml/badge.svg)](https://github.com/cengcengcai-creator/dsh-ruleset/actions/workflows/test.yml)
-
-</div>
-
 # dsh-ruleset
 
-**把工作纪律变成可观测证据：一份 policy 同时驱动提示词注入与三值判定。**
+**把「工作纪律」变成可观测证据：一份 policy 同时驱动提示词注入与三值审计。**
+当前版本 `0.3.1`（npm 已发布）。
 
-> 判的是 **agent 的行为**，不是插件的质量。插件合规看 `PerryLink/dsh-standards`（ENTRY/FLOW/BOOST）。
+> 审计的是 **agent 的行为**，不是插件的质量。插件规范请用 `PerryLink/dsh-standards`（ENTRY/FLOW/BOOST）。
 
-## 与方法论的关系
+---
 
-四层执行深度（拦截 / 退出闸门 / 事后检测 / 仅提示）与「可检测 ≠ 可阻断」来自 [`agent-rule-enforcement`](https://github.com/cengcengcai-creator/agent-rule-enforcement)。**本包只做检测层**：拿日志量行为，不宣称能拦。
+## 它解决什么问题
 
-互操作：`lib/export.js` 可导出通用事件日志（`ts` / `session` / `tool` / `ok` / `checkpoint` / `outcome`），该仓库的 `audit_events.py` 能直接消费。实测：1,138 条事件 → 40 个任务段 → `long_task_without_checkpoint` 15/40。
+规则写下来 ≠ 会被遵守。市面插件分两类：一类把规则注入提示词（写进去了，但没人知道守没守），一类做用量/上下文观测（测了开销，但不测合规）。缺的是中间这段：**规则说了，到底做到没有**。
 
-## 为什么开源它有意义
+dsh-ruleset 用一份 `policy.yaml` 同时做两件事：
 
-市面上两类插件各占一端：
+1. **注入**：把规则渲染成 system prompt 段落，热更新，且与 `AGENTS.md` 去重
+2. **审计**：读 DSH 原生会话事件，按规则给 `pass / warn / violation / stat / unknown`，每条结论都能指回 `seq` 或文件路径
 
-1. 规则注入类（`dsh-tool-policy`、`dsh-security-guard`）：把规矩写进提示词，但没人知道有没有被遵守
-2. 观测/审计类（`dsh-observe` 类 OTel 导出、`dsh-dashboard`、`dsh-context-doctor`）：测 token、测工具耗时，但不测“守没守规矩”
+两条硬契约：
 
-缺的是中间那段：**规则说了，到底做到没有**。`dsh-ruleset` 就做这一段，并且坚持两条契约：
+1. `unknown` 永远不得读作 `pass`（没有数据源或样本不足就如实说不知道）
+2. 每条 violation 必须能指回证据，指不到就不给结论
 
-- `unknown` 永远不得读作 `pass`
-- 每条 violation 必须能指回 `seq` 或文件路径
+---
 
-## 通用性从哪来
+## 适用范围
 
-规则不内置。用户用 9 类谓词在 policy 里声明判据：
+**适合**：
 
-`regex` · `path-boundary` · `field-presence` · `sequence-order` · `count-threshold` · `requires` · `turn-condition` · `duration` · `metric`
+1. 已经有一份 `AGENTS.md` 或 `policy.yaml` 规则的人，想确认 agent 实际有没有照做
+2. 团队里要解释「为什么昨天还好今天变差了」——它带基线显著性，避免拿噪声当回归
+3. 想给红线（删除/外发/凭据）加执行前审批的人
 
-我们自己的 15 条规则里，10 条能用声明式表达；剩下 5 条如实标 `unknown`（语义类）。这不是 100%，但是可验证的边界。
+**不适合**：
 
-## 装法
+1. 只是想管规则库（哪条生效、怎么分类、怎么同步进 AGENTS）——那是 `dsh-rules` 一类工具的事
+2. 想要强制拦截一切违规——本插件只在红线类做执行前审批，其余是检测层，不宣称阻断
+3. 完全不想写结构化规则的人——只有散文规则时，能抽取但不能自动变成判据
+
+---
+
+## 按操作顺序
+
+### 1. 安装
 
 ```bash
-# GitHub 直装（现在可用）
-dsh plugin --profile web add github:cengcengcai-creator/dsh-ruleset
-
-# npm（发布后可用）
+# npm（推荐，0.3.1 起）
 dsh plugin --profile web add dsh-ruleset
+
+# 或 GitHub 直装
+dsh plugin --profile web add github:cengcengcai-creator/dsh-ruleset
 ```
 
-```yaml
-# profiles/<name>/cordis.patch.yml
-- insert:
-    - id: dsh-ruleset
-      name: 'dsh-ruleset'
-      config:
-        policyPath: ''        # 空 = $DSH_RULESET_POLICY → ~/.dsh/workspace/policy.yaml
-        injectMode: compact   # compact | full | off
-```
+装完重启宿主（桌面端重启 App，web/headless 重启进程）。插件目录需要能解析 `@deepseek-ai/dsh-tools` 与 `js-yaml`。
 
-## 设计
+### 2. 确认它真的加载了
 
-```
-lib/index.js     接线
-lib/policy.js    读取 + 校验 + mtime 热更
-lib/inject.js    系统提示词段
-lib/observe.js   ruleset_audit 工具
-lib/facts.js     平台事实流（命令/审批/写入/子代理/作业/指标）
-lib/predicates.js 九类谓词执行器
-lib/report.js    三值判定与渲染
-```
+1. 侧栏出现 **Ruleset** 图标，点开能看到面板
+2. 对话里让 agent 调 `ruleset_audit`，返回报告而不是报错
+3. 面板「刷新」能读到数据；没有任何数据时，会明确显示“还没有报告”，不会假装空白成功
 
-参见 [docs-schema.md](docs-schema.md) 与 [ALIGNMENT.md](ALIGNMENT.md)（与手写采集器的逐条对照）。
+### 3. 决定规则从哪来
 
-## 来源与声明
+插件按三级解析，顺序固定：
 
-本包由 **AI agent（DeepSeek Harness 作为主要执行者）开发**：在本机真实运行中迭代、按失败纠正，而不是人工手写的提示词模板。它引用的方法论仓库同样如此。请把它当成起点，而不是认证。
+1. **`policy.yaml`**（显式路径 → 环境变量 → `~/.dsh/workspace/policy.yaml`）：直接用
+2. **只有 `AGENTS.md`**：自动抽取成草稿，注入但不判定，每条标“草稿未确认”
+3. **两者都没有**：全部 unknown，并明确报“无规则来源”
 
-插件不内置规则手册。规则来自用户自己的 `policy.yaml`；这里提供的是 schema、谓词执行器和证据采集。
-
-
-## 只有 AGENTS.md 也能用
-
-多数人的规则是在对话里慢慢攒进 `AGENTS.md` 的，不是按工程规范写的。插件按三种情况处理：
-
-1. 有 `policy.yaml` → 直接用它
-2. 没有，但有 `AGENTS.md` → 自动抽取成**草稿**：注入提示词，但**不判定**（每条都报 unknown，注明“草稿未确认”）
-3. 两者都没有 → 什么都不判，报告明确写“无规则来源”，不猜
-
-把草稿升级成真规则：
+想从草稿升级成正式规则：
 
 ```bash
-node scripts/extract.mjs AGENTS.md policy.draft.yaml   # 82 条强制句 → 分类草稿
-# 删掉不要的，给关键的几条补上 observe.bind，改名为 policy.yaml
+node scripts/extract.mjs AGENTS.md policy.draft.yaml
+# 删掉不要的，给关键几条补 bind，改名 policy.yaml
 ```
 
-起步包在 `examples/policy.starter.yaml`（5 条最常被违反、且能机械判的规则）。
+### 4. 写第一条规则
 
-## 可插拔：不碰用户文件
+最省事的路径是自然语言：
 
-- 插件**从不写** `AGENTS.md`、`policy.yaml` 或任何用户文件，全部在调用时只读。
-- 卸载后提示词原样恢复：注册走 `ctx.effect`，随插件一起 dispose。
-- 注入与 `AGENTS.md` 去重：规则文本若已出现在 AGENTS.md 里，就**不再重复注入**（报告显示 `注入 N 条 / 跳过 M 条`）；规则本身就来自 AGENTS.md 时，注入层自动关闭。
+1. 面板里输入一句规则（例：“在工作区外删除文件必须先问我”）
+2. 点“生成判据”，走 `ruleset_parse`：模型把这句话拆成 `bind`，同时给出**这句话实际会检查什么**（一条白话解释）
+3. 判据可用就直接保存；不可用就手动选判据类型
 
-## 工具
+当前支持 16 类判据：
 
-- `ruleset_audit` — 输出最近 N 小时的三值报告，同时写一份 `.ruleset/report.json`（插件自有状态，不是用户文件），供 UI 或外部读取。
-- `ruleset_init` — 仅在你明确要求时：把 `AGENTS.md` 抽取成 `.ruleset/policy.draft.yaml`。永不触碰正式 `policy.yaml`；草稿已存在时需 `overwrite: true` 才覆盖。
+`path-boundary` · `field-presence` · `count-threshold` · `turn-condition` · `sequence-order` · `requires` · `duration` · `metric` · `regex` · `never` · `per-turn-cap` · `wal` · `change-gate` · `bypass` · `explain-first` · `doc-refs`
 
-## 现在的功能（2026-11）
+**写规则时会实时给建议**（`ruleset_advice`）：
 
-1. **一句话写规则**：模型拆成判据，可手调；模型不可用时走确定性兜底
-2. **三档分级**：红线 / 硬约束 / 软规则，注入按此顺序，硬规则不会被埋
-3. **判行为**：15 类判据，优先用 DSH 原生事件（审批、沙箱模式、后台任务、轮次、写入），不拿正则猜平台已有的事实
-4. **拦红线**：`tools/pre-execute` 守卫对 `sudo`、`chmod 777`、`curl | sh`、系统目录写入、凭据形态返回 `ask`，命中记入 `.ruleset/guard.log`
-5. **发现可维护**：每条发现可标 误报/已修/接受，误报从命中里扣减且永不删除；7 天后自动 supersede
-6. **与基线比**：两比例 z 检验（移植自 OpenClaw 的 `audit-verdict.py`），`|z|<1.96` 显示「无明显变化」而不是飘红
-7. **注入可核**：每次真正注入的规则文本都会留指纹（`.ruleset/injected.log`）
-8. **不拥有你的规则**：`AGENTS.md` 只读；`policy.yaml` 只在显式操作时写，写前自动备份，支持一键回滚与导出
+1. 判据能否在**开工前**求值（依赖“本轮结束后才算得出”的判据不能当闸门）
+2. 豁免条件是否写明（不写，模型会自己找理由）
+3. 阈值有没有来源（没来源的数字会漂）
+4. 对象是否足够窄（“文件”太宽，“工作区外的路径”才可判）
 
-规则体检：重复、冲突、无判据、token 成本、判据覆盖率（按红线/硬约束/软规则分档）。
+保存前自动备份 `policy.yaml`，面板里可一键回滚。
 
-规则建议（`ruleset_advice`）：检查判据能否在**开工前**求值（长任务那次的教训）、豁免是否写明、对象是否收窄、数字是否有来源；每条建议可一键采纳。新建规则时输入框下方实时给同样的提示。
+### 5. 规则体检（看不见的问题先暴露）
 
-已知限制：无热插拔（改插件需重启宿主）、客户端 slot props 无法查询、模型复核仅供参照（未做 kappa 校准）。
+`ruleset_hygiene` 会查：
+
+1. 重复规则（同 id / 同文本）
+2. 缺判据（只有提示、永不判定）
+3. 规则过长、注入 token 成本
+4. 判据覆盖率：按红线 / 硬约束 / 软规则分档统计
+
+覆盖率不是越高越好：软规则本来就该只提示，压到 100% 反而说明你在自欺。
+
+### 6. 跑一次审计
+
+```text
+ruleset_audit { window_hours: 720 }
+```
+
+报告包含：
+
+1. 每条规则的状态、命中数 / 基数 / 比例
+2. 逐条证据（seq 或文件路径）
+3. 发现列表（可标记误报、已修、接受）
+4. 与上一次基线比较的显著性判定（两比例 z 检验，避免小波动当回归）
+
+### 7. 看面板
+
+侧栏 **Ruleset** 面板提供：规则列表、编辑/新增、生成判据、体检、审计、趋势、发现处理、备份回滚。
+面板与工具走同一套实现（`lib/service.js`），不会出现“面板说一套、工具做一套”。
+
+### 8. 处理发现，而不是删掉它
+
+每条发现都有生命周期：`open / fixed / accepted / false_positive / superseded`。
+误报**不删除**，只改状态——这样下次基线对比还能看到它，不会被悄悄抹掉。
+
+### 9. 基线对比
+
+第一次审计后会把结果存为基线；以后每次审计与基线比较，给出“显著变差 / 显著变好 / 无显著差异 / 样本不足”。
+样本不足时明确写 INCONCLUSIVE，不当成“没变差”。
+
+### 10. 红线护栏（可选）
+
+对红线类规则（删除、外发、凭据），插件可在 `tools/pre-execute` 阶段弹审批；拒绝时动作不执行。
+护栏只覆盖红线，不做全面拦截——全面拦截属于宿主沙箱的职责。
+
+### 11. 导出、备份、回滚、卸载
+
+1. `ruleset_export`：导出事件 JSONL（可被外部审计脚本消费）
+2. `.ruleset/backups/`：每次写 policy 前自动快照
+3. 回滚：面板或路由 `restore`
+4. 卸载：`dsh plugin remove dsh-ruleset`；插件从不改写 `AGENTS.md`，卸载后提示词原样恢复
+
+---
+
+## 功能明细
+
+### 工具（6 个）
+
+| 工具 | 作用 |
+|---|---|
+| `ruleset_audit` | 按窗口跑审计，出三值报告 + 证据 + 发现 |
+| `ruleset_init` | 从 AGENTS.md 生成 policy 草稿（不覆盖正式文件） |
+| `ruleset_parse` | 一句话 → 结构化判据（模型解析，失败回落到启发式） |
+| `ruleset_advice` | 对一条规则给可执行性建议（开工前可求值、豁免、阈值来源、对象范围） |
+| `ruleset_introspect` | 把规则拆成“规定什么 / 审计什么 / 对象 / 能否机械化” |
+| `ruleset_playbook` | 输出使用手册（当前版本的操作顺序） |
+
+### 路由（24 条）
+
+`/api/dsh-ruleset/` 下：`report` `audit` `rules` `add-rule` `update-rule` `remove-rule` `parse` `suggest` `advise` `apply-advice` `hygiene` `dedupe` `baseline` `finding-status` `guard-log` `injected` `introspect` `judge` `export` `backups` `restore` `init` `set-tier` `predicates`。
+
+---
+
+## 效果（本机 2026-12-01 实测）
+
+样本：29 个会话 / 587 轮 / 2,405 条命令 / 71 次写文件（窗口 720 小时），policy 25 条规则。
+
+| 指标 | 值 |
+|---|---|
+| 判定分布 | pass 9 / violation 2 / warn 4 / stat 4 / unknown 6 |
+| 判据覆盖率 | 0.92 |
+| 模型复核占比 | 0.76（其余由机械判据判定） |
+| 测试 | 20 条全通过 |
+
+能稳定抓到的典型问题：工作区外删除无审批、规则写了但没有判据、规则重复、阈值没有来源。
+
+---
+
+## 预期
+
+1. **第一次用**：能看到自己规则的覆盖率、哪几条永远 unknown、哪几条重复
+2. **一周后**：基线对比开始有意义，能看到违规率变化而不是单日噪声
+3. **不要期待**：它不会让你的 agent 变守规矩；它只让你看见有没有守
+
+---
+
+## 不足与已知限制
+
+1. **口头确认不可见**：用户在对话里说“可以”，机械判据看不到，会记成“未确认”；护栏能补一部分，不能全补
+2. **语义规则判不了**：态度类规则保持 unknown，这是设计，不是没做完
+3. **模型复核未校准**：`ruleset_judge` 仅为参照，没有做一致性（kappa）校准，不要当裁决
+4. **无热插拔**：改插件代码需要重启宿主
+5. **历史文件干扰**：旧文件按 mtime 分层（legacy），只对新文件判定，但也意味着历史违规不会被翻旧账
+6. **客户端 slot props 无法查询**：面板布局只能按已知 slot 契约写，宿主升级可能影响
+7. **不宣称阻断**：除红线类护栏外，全部是检测层
+
+---
+
+## 设计原则
+
+1. 一份 policy 驱动注入与判定，避免两套标准
+2. 三值契约：unknown 不读作 pass；证据指不回就不给结论
+3. 不拥有用户文件：`AGENTS.md` 只读；`policy.yaml` 只在显式操作时写，写前备份
+4. 可插拔：注册走 effect，卸载后提示词原样恢复
+5. 与 `AGENTS.md` 去重，避免同一句话注入两次
+
+---
+
+## 方法论文档与来源
+
+1. 四层执行模型（拦截 / 退出闸门 / 事后检测 / 仅提示）与“可检测 ≠ 可阻断”来自 [agent-rule-enforcement](https://github.com/cengcengcai-creator/agent-rule-enforcement)，本插件只做检测层
+2. 事件导出格式可被该仓库的 `audit_events.py` 直接消费
+3. 本包由 **AI agent 开发**：在本机真实运行中迭代、按失败纠正，不是人工手写的提示模板
 
 ## 社区收录
 
-已收录：
-
-1. **[awesome-dsh-plugin/awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)** ——“Security & Permissions”分类（2026-11-18 合并，[PR #16379](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/16379)）；该列表同时是应用内插件市场的索引源
-
-审核中：
-
-1. [kejixiaoliang/awesome-dsh-plugins](https://github.com/kejixiaoliang/awesome-dsh-plugins/pull/223)——健康检查 / 诊断 / 审计分类
-
-已发布到 npm：[`dsh-ruleset`](https://www.npmjs.com/package/dsh-ruleset)：
-
-```bash
-dsh plugin --profile web add dsh-ruleset
-```
+1. [awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)（security 分类，已合并）
+2. [kejixiaoliang/awesome-dsh-plugins](https://github.com/kejixiaoliang/awesome-dsh-plugins/pull/223)（PR 待审）
