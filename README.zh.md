@@ -5,6 +5,17 @@
 
 > 审计的是 **agent 的行为**，不是插件的质量。插件规范请用 `PerryLink/dsh-standards`（ENTRY/FLOW/BOOST）。
 
+![Ruleset 面板](https://raw.githubusercontent.com/cengcengcai-creator/dsh-ruleset/main/docs/assets/panel.webp)
+
+## 3 分钟验证
+
+1. **装**：`dsh plugin --profile web add dsh-ruleset`，重启宿主。预期：侧栏出现 **Ruleset** 图标
+2. **跑**：对话里让 agent 调 `ruleset_audit`，或面板点「重新审计」。预期：返回状态计数（通过/违规/待查/统计/未知）与逐条规则，而不是报错
+3. **看**：点开面板。预期：顶部 5 张状态卡 + 违规趋势 + 按红线/硬约束/软规则分组的规则卡片，每条能点开看证据
+
+若第 2 步返回「无规则来源」：说明还没有 `policy.yaml`，先在面板点「规则建议/初始化」或用 `ruleset_init` 从 AGENTS.md 生成草稿。
+
+
 ---
 
 ## 它解决什么问题
