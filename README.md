@@ -5,6 +5,17 @@ Current version `0.3.2` (published on npm; 0.3.2 is a docs-only release).
 
 > It audits **agent behaviour**, not plugin quality. For plugin conformance use `PerryLink/dsh-standards` (ENTRY/FLOW/BOOST).
 
+![Ruleset panel](https://raw.githubusercontent.com/cengcengcai-creator/dsh-ruleset/main/docs/assets/panel.webp)
+
+## Three-minute check
+
+1. **Install**: `dsh plugin --profile web add dsh-ruleset`, restart the host. Expect a **Ruleset** icon in the sidebar.
+2. **Run**: ask the agent for `ruleset_audit`, or press "Re-audit" in the panel. Expect verdict counts (pass / violation / warn / stat / unknown) and a per-rule list, not an error.
+3. **Look**: open the panel. Expect five status cards, a violation trend, and rule cards grouped by red line / hard / soft — each expandable to its evidence.
+
+If step 2 says "no rule source", there is no `policy.yaml` yet: create one with `ruleset_init` from `AGENTS.md`, or add a rule in the panel.
+
+
 ---
 
 ## The problem
