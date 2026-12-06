@@ -7,6 +7,14 @@
 
 ![Ruleset 面板](https://raw.githubusercontent.com/cengcengcai-creator/dsh-ruleset/main/docs/assets/panel.webp)
 
+## 官方定义 vs 本插件约定
+
+- `AGENTS.md` / `CLAUDE.md`：**DSH 原生**。按目录从宽到窄加载，以 user 角色消息注入；`maxBytes` 预算内**静默截断**，单文件超过 `maxSourceBytes`（默认 1 MB）直接忽略。
+- `SKILL.md`：**DSH 原生**，按需加载，不占常驻预算。
+- `policy.yaml`：**不是 DSH 的一部分**，是本插件的约定。它把规则变成结构化数据，才有可能逐条判定与审计。
+
+所以本插件是在原生指令层之外，加了一个“可判定的规则层”。卸载插件后 `AGENTS.md` 原样不动，`policy.yaml` 只是你自己的文件；官方从未定义过 policy 这个文件。
+
 ## 3 分钟验证
 
 1. **装**：`dsh plugin --profile web add dsh-ruleset`，重启宿主。预期：侧栏出现 **Ruleset** 图标
