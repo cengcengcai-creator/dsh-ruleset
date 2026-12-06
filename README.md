@@ -7,6 +7,14 @@ Current version `0.3.2` (published on npm; 0.3.2 is a docs-only release).
 
 ![Ruleset panel](https://raw.githubusercontent.com/cengcengcai-creator/dsh-ruleset/main/docs/assets/panel.webp)
 
+## What DSH defines vs what this plugin adds
+
+- `AGENTS.md` / `CLAUDE.md`: **native to DSH**. Loaded from broad to narrow along the directory chain, delivered as a user-role message, truncated silently inside the `maxBytes` budget, and ignored entirely above `maxSourceBytes` (1 MB by default).
+- `SKILL.md`: **native to DSH**, loaded on demand and outside the standing budget.
+- `policy.yaml`: **not part of DSH**. It is this plugin's convention — structured rules are what make per-rule verdicts and auditing possible at all.
+
+So this plugin adds a judgeable rule layer next to the native instruction layer. Uninstall it and `AGENTS.md` is untouched; `policy.yaml` is just your own file. DSH has never defined a policy file.
+
 ## Three-minute check
 
 1. **Install**: `dsh plugin --profile web add dsh-ruleset`, restart the host. Expect a **Ruleset** icon in the sidebar.
