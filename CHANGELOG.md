@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.4
+
+注入能力并入插件本身，并加版本更新提示。
+
+- **默认注入**：`cordis.patch.yml` 的 `injectMode` 由 `off` 改为 `compact`；干净安装即可让规则进入上下文（此前默认不注入，属于分发缺陷）
+- **并入原 dsh-standards 的能力**：新增 `includeHeader` 开关；policy 路径探测回退支持旧环境变量 `DSH_STANDARDS_POLICY`
+- **更新提示**：新增 `lib/update.js` 与 `GET /api/dsh-ruleset/update`，面板头部显示「有新版本 vX（当前 vY）」；带 6 小时缓存、1.5 秒超时，失败静默
+- 修复：`includeHeader: false` 时不再产生首行空行
+
 ## 0.3.1
 
 Rule-authoring advice, and no more silent empty rule sets.
