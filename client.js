@@ -663,7 +663,8 @@ window.__ModuleLoader__.load({
           h('div', null,
             h('div', { style: { fontSize: T.head, fontWeight: 600, letterSpacing: '-0.01em' } }, 'Ruleset'),
             h('div', { style: { fontSize: T.micro, color: C.muted, marginTop: 2 } },
-              (data?.source ? `规则源 ${data.source.kind}${data.source.draft ? '（草稿）' : ''}` : '规则合规观测') + ' · ' + BUILD)),
+              (data?.source ? `规则源 ${data.source.kind}${data.source.draft ? '（草稿）' : ''}` : '规则合规观测') + ' · ' + BUILD
+              + (data?.update?.outdated ? ` · 有新版本 v${data.update.latest}（当前 v${data.update.current}）` : ''))),
           h('div', { style: { marginLeft: 'auto', display: 'flex', gap: 6, alignItems: 'center' } },
             h('div', { style: { display: 'flex', gap: 2, marginRight: 6 } },
               [[24, '近1天'], [168, '近7天'], [720, '近30天']].map(([hv, label]) => h('button', {
