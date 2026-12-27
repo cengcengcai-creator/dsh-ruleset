@@ -2,38 +2,105 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "dsh-ruleset policy",
   "type": "object",
-  "required": ["version", "rules"],
+  "required": [
+    "version",
+    "rules"
+  ],
   "properties": {
-    "version": { "type": "integer" },
+    "version": {
+      "type": "integer"
+    },
     "platform": {
       "type": "object",
       "properties": {
-        "context_yellow_ratio": { "type": "number", "minimum": 0, "maximum": 1 },
-        "context_red_ratio": { "type": "number", "minimum": 0, "maximum": 1 }
+        "context_yellow_ratio": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "context_red_ratio": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
       }
     },
     "rules": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "kind", "title", "text"],
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "text"
+        ],
         "properties": {
-          "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
-          "kind": { "enum": ["constraint", "protocol"] },
-          "title": { "type": "string" },
-          "text": { "type": "string" },
-          "mechanism": { "enum": ["instruction", "hook", "tool"] },
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "kind": {
+            "enum": [
+              "constraint",
+              "protocol"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "mechanism": {
+            "enum": [
+              "instruction",
+              "hook",
+              "tool"
+            ]
+          },
           "observe": {
             "type": "object",
-            "required": ["metric"],
+            "required": [
+              "metric"
+            ],
             "properties": {
-              "metric": { "type": "string" },
-              "expect": { "type": ["integer", "string"] },
-              "window": { "type": "string" },
-              "min_samples": { "type": "integer", "minimum": 1 }
+              "metric": {
+                "type": "string"
+              },
+              "expect": {
+                "type": [
+                  "integer",
+                  "string"
+                ]
+              },
+              "window": {
+                "type": "string"
+              },
+              "min_samples": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "denominator": {
+                "type": "string"
+              },
+              "thresholdSource": {
+                "type": "string"
+              }
             }
           },
-          "evidence": { "type": "string" }
+          "evidence": {
+            "type": "string"
+          },
+          "object": {
+            "enum": [
+              "command",
+              "file",
+              "turn",
+              "session",
+              "record"
+            ]
+          }
         }
       }
     }
