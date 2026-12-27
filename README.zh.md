@@ -241,3 +241,18 @@ ruleset_audit { window_hours: 720 }
 
 1. [awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)（security 分类，已合并）
 2. [kejixiaoliang/awesome-dsh-plugins](https://github.com/kejixiaoliang/awesome-dsh-plugins/pull/223)（PR 待审）
+
+
+## AGENTS.md 管理与审计增强（0.3.5）
+
+- **AGENTS.md 列**：面板右侧独立列显示章节卡片，可展开看全文；写明「宿主注入 · user 消息」；显示字节数与注入上限 `maxBytes`，超限警告
+- **托管段编辑**：只读写 `<!-- dsh-ruleset:begin --> … <!-- dsh-ruleset:end -->` 之间的内容，写前自动备份到 `.ruleset/backups/agents-*.md`
+- **AGENTS 体检**：死指针、超长行、可机检句子建议（建议搬进 policy，不自动搬）
+- **跨源冲突（模型）**：点击「检查与 policy 冲突（模型）」由模型判断 AGENTS 与 policy 是否有直接矛盾
+- **未覆盖状态**：有机械判据但分母为 0 时显示 `unswept`（未覆盖），不再显示成通过
+- **审计清单**：规则卡片保留点击展开；「查看审计清单」打开独立弹窗，用通俗语言展示，原始命令收在折叠区
+- **模型复核校准**：累积复核结果计算历史一致性（非 kappa、非准确率）
+- **门禁 CLI**：`node scripts/audit.mjs --fail-on=violation`（退出码 0/1，unknown 默认不计失败）
+- **冒烟脚本**：`node scripts/smoke.mjs`（Node 版本、模块加载、规则源、状态文件）
+- **空态引导**：没有 policy.yaml 时面板提供「用示例模板开始」
+- **宿主 API 收口**：`lib/compat.js` 集中 section/tool/route/event 调用
