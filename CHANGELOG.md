@@ -2,6 +2,11 @@
 
 ## 0.3.5
 
+- **schema 与一致性**：`policy.rules[].object`（command/file/turn/session/record）与 `observe.denominator` / `observe.thresholdSource` 可选字段；hygiene 报告缺分母/缺阈值来源/与 AGENTS 重复的规则，以及宿主 `maxBytes` 与 AGENTS 字节数
+- **避让**：`avoidWhenBundles`（探测到的 profile 若装了指定注入插件则自动 off）
+- **门禁 CLI**：`scripts/audit.mjs --fail-on=violation,warn`（退出码 0/1；unknown 默认不计失败）
+- **面板**：基线状态在工具栏下可见（已设 N 条 / 尚未设定）
+- **行对象推断**：审计 payload 的每条规则带 `object`
 - **改名**：`summary.judgeRate` → `summary.decidedRate`（它算的是非 unknown 行占比，不是模型复核比例）；面板兼容旧快照
 - **分母显示**：报告中每条规则显示 `命中/可判定总量`，分母为 0 显式标 `n/a（分母为 0）`；面板同步
 - **自省行**：每次审计在报告末尾输出「本轮发现 N 条 / 新增 A / 跳过重复 R / 合并重复 M（键累计 K）」；快照新增 `introspection` 字段
