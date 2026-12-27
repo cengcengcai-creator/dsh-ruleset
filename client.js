@@ -159,6 +159,11 @@ window.__ModuleLoader__.load({
           h('span', { style: { fontSize: T.body, fontWeight: 600, flex: 1, lineHeight: 1.35, letterSpacing: '-0.005em' } }, row.title || row.id),
           h('span', { style: { fontSize: T.micro, color, textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 500 } }, row.status),
           h('span', {
+            onClick: (e) => { e.stopPropagation(); onToggle() },
+            title: '查看这条规则的审计清单与上下文',
+            style: { fontSize: 11, color: C.accent, cursor: 'pointer', padding: '0 3px' },
+          }, '查看审计清单'),
+          h('span', {
             onClick: (e) => { e.stopPropagation(); onEdit(row) },
             title: '编辑这条规则',
             style: { fontSize: 11, color: C.muted, cursor: 'pointer', padding: '0 3px' },
@@ -207,9 +212,9 @@ window.__ModuleLoader__.load({
               h('button', { onClick: (e) => { e.stopPropagation(); onTriage(f.key, 'false_positive') }, style: { fontSize: 9, padding: '1px 6px', borderRadius: 5, border: `1px solid ${C.line}`, background: 'transparent', color: C.muted, cursor: 'pointer' } }, '误报'),
               h('button', { onClick: (e) => { e.stopPropagation(); onTriage(f.key, 'fixed') }, style: { fontSize: 9, padding: '1px 6px', borderRadius: 5, border: `1px solid ${C.line}`, background: 'transparent', color: C.muted, cursor: 'pointer' } }, '已修'),
               h('button', { onClick: (e) => { e.stopPropagation(); onTriage(f.key, 'accepted') }, style: { fontSize: 9, padding: '1px 6px', borderRadius: 5, border: `1px solid ${C.line}`, background: 'transparent', color: C.muted, cursor: 'pointer' } }, '接受')))) : null,
-          (row.samples || []).length ? h('div', null, h('strong', null, '证据：'),
-            (row.samples || []).slice(0, 3).map((s, i) => h('div', { key: i, style: { fontFamily: 'ui-monospace, monospace', fontSize: 10, opacity: 0.85 } },
-              `· ${s.id || s.file || s.seq || ''} ${s.session ? `(${s.session})` : ''}`))) : null,
+          (row.samples || []).length ? h('div', null, h('strong', null, '审计清单（证据/上下文）：'),
+            (row.samples || []).slice(0, 10).map((s, i) => h('div', { key: i, style: { fontFamily: 'ui-monospace, monospace', fontSize: 10, opacity: 0.85, wordBreak: 'break-word' } },
+              `· ${[s.at, s.session, s.seq, s.user, s.cmd, s.file, s.id].filter(Boolean).join(' | ')}`))) : h('div', { style: { opacity: 0.7 } }, '暂无审计清单/证据（该窗口内没有命中）'),
         ) : null,
       )
     }
@@ -589,6 +594,8 @@ window.__ModuleLoader__.load({
       const [judging, setJudging] = React.useState(false)
       const [rangeH, setRangeH] = React.useState(168)
       const [editing, setEditing] = React.useState(null)
+      const [agents, setAgents] = React.useState(null)
+      const [agentsEdit, setAgentsEdit] = React.useState(null)
 
       const load = React.useCallback(async () => {
         setBusy('load'); setErr('')
@@ -612,6 +619,7 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         call('api/dsh-ruleset/predicates').then((r) => { if (r.ok) setPreds(r.value) }).catch(() => {})
         call('api/dsh-ruleset/baseline', { action: 'get' }).then((r) => { if (r.ok) setBase(r.value) }).catch(() => {})
+        call('api/dsh-ruleset/agents').then((r) => { if (r.ok) setAgents(r.value) }).catch(() => {})
       }, [])
 
       const s = data?.summary || { pass: 0, violation: 0, warn: 0, stat: 0, unknown: 0 }
@@ -816,7 +824,7 @@ window.__ModuleLoader__.load({
               style: { fontSize: 10, padding: '1px 8px', borderRadius: 999, border: `1px solid ${C.accent}66`, background: 'transparent', color: C.accent, cursor: 'pointer' },
             }, '采用') : null))) : null,
 
-        h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(240px, 1fr))', gap: 12, alignItems: 'start' } },
+        h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(220px, 1fr))', gap: 12, alignItems: 'start' } },
           [['redline', '红线', C.violation], ['hard', '硬约束', C.warn], ['soft', '软规则', C.stat]].map(([tier, label, color]) => {
             const list = rows.filter((r) => (r.tier || 'hard') === tier)
             return h('section', {
@@ -850,6 +858,27 @@ window.__ModuleLoader__.load({
                 })),
                 h(AddCard, { key: '__add_' + tier, preds, tier, onDone: () => { audit() } })))
           })),
+          h('section', { key: 'agents', style: { border: `1px solid ${C.line}`, borderRadius: RAD.card, padding: 10, background: 'rgba(255,255,255,0.35)' } },
+            h('div', { style: { display: 'flex', alignItems: 'baseline', gap: 6, marginBottom: 8 } },
+              h('span', { style: { width: 8, height: 8, borderRadius: 4, background: C.accent } }),
+              h('strong', { style: { fontSize: T.body } }, 'AGENTS.md'),
+              h('span', { style: { fontSize: T.micro, color: C.muted } }, agents ? `${agents.bytes} B${agents.cap ? ` / ${agents.cap} B` : ''}` : '')),
+            agents ? h('div', { style: { display: 'grid', gap: 8 } },
+              (agents.sections || []).slice(0, 12).map((sec, i) => h('div', { key: i, style: { border: `1px solid ${C.line}`, borderRadius: RAD.card, padding: '7px 9px', background: C.surface } },
+                h('div', { style: { display: 'flex', gap: 6, alignItems: 'baseline' } },
+                  h('strong', { style: { fontSize: 11, flex: 1 } }, sec.title),
+                  sec.managed ? h('span', { style: { fontSize: 9, padding: '0 6px', borderRadius: 999, border: `1px solid ${C.accent}66`, color: C.accent } }, '托管') : null),
+                h('div', { style: { fontSize: 9, color: C.muted, marginTop: 2 } }, `${sec.bytes} B`))),
+              h('div', { style: { fontSize: 10, color: agents.overCap ? C.violation : C.muted } },
+                agents.exists ? (agents.overCap ? `超过注入上限（${agents.cap} B），可能被截断` : '未超注入上限') : '还没有 AGENTS.md'),
+              agentsEdit === null
+                ? h('button', { onClick: () => setAgentsEdit(agents.managed.content || ''), style: { fontSize: 10, padding: '2px 8px', borderRadius: 999, border: `1px solid ${C.line}`, background: 'transparent', color: C.muted, cursor: 'pointer' } }, '编辑托管段')
+                : h('div', { style: { display: 'grid', gap: 4 } },
+                    h('textarea', { value: agentsEdit, onChange: (e) => setAgentsEdit(e.target.value), rows: 8, style: { width: '100%', fontSize: 10, fontFamily: 'ui-monospace, monospace', border: `1px solid ${C.line}`, borderRadius: 6, padding: 6, background: C.surface, color: C.text } }),
+                    h('div', { style: { display: 'flex', gap: 6 } },
+                      h('button', { onClick: async () => { const r = await call('api/dsh-ruleset/agents-save', { content: agentsEdit }); if (r.ok) { setErr(''); setAgentsEdit(null); const a = await call('api/dsh-ruleset/agents'); if (a.ok) setAgents(a.value) } else setErr(r.error?.message || '保存失败') }, style: { fontSize: 10, padding: '2px 8px', borderRadius: 999, border: `1px solid ${C.accent}66`, background: 'transparent', color: C.accent, cursor: 'pointer' } }, '保存托管段（写前备份）'),
+                      h('button', { onClick: () => setAgentsEdit(null), style: { fontSize: 10, padding: '2px 8px', borderRadius: 999, border: `1px solid ${C.line}`, background: 'transparent', color: C.muted, cursor: 'pointer' } }, '取消'))))
+            : h('div', { style: { fontSize: 10, color: C.muted } }, '加载中…')),
         h('div', { style: { marginTop: 12, fontSize: 10, color: C.muted } },
           data?.facts ? `${data.facts.sessions} 会话 · ${data.facts.turns} 轮 · ${data.facts.commands} 命令` : ''),
       )
