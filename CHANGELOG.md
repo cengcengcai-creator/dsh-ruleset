@@ -2,6 +2,11 @@
 
 ## 0.3.5
 
+- **unswept**：机械判据分母为 0 → `unswept`（未覆盖），汇总与面板新增该状态
+- **空态**：无 policy 时「用示例模板开始」（examples/policy.starter.yaml）
+- **AGENTS 体检 + 模型冲突**：死指针/长行/可机检建议；`/api/dsh-ruleset/conflicts` 用模型判 AGENTS↔policy 冲突
+- **性能**：facts 解析增加按文件 mtime+size 的缓存（避免重复解压未变会话）
+- **测试**：新增 agents / calibration / guard declare-first / unswept 测试（20 → 25）
 - **AGENTS 管理**：新增 `lib/agents.js`（只读写托管段 `<!-- dsh-ruleset:begin/end -->`，写前备份）+ 路由 `/agents`、`/agents-save`；面板新增第四列「AGENTS.md」卡片（章节、字节/上限、托管标记、编辑器、超限警告）
 - **规则卡片**：新增「查看审计清单」按钮，展开证据/上下文（最多 10 条）
 - **declare-first 转审批**：宿主 `session/event` 跟踪每轮是否先声明，未声明时 pre-execute 返回 `ask`
