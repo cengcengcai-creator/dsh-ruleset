@@ -10,7 +10,7 @@ window.__ModuleLoader__.load({
       canvas: '#ffffff', surface: 'rgba(255,255,255,0.62)', surfaceHover: 'rgba(255,255,255,0.88)',
       line: 'rgba(20,30,45,0.08)', lineStrong: 'rgba(20,30,45,0.18)',
       text: '#333a44', muted: 'rgba(51,58,68,0.60)',
-      pass: '#00c48c', violation: '#ff2e63', warn: '#f0a020', stat: '#7c8db5', unknown: '#9aa4b2', accent: '#0b6bff',
+      pass: '#00c48c', violation: '#ff2e63', warn: '#f0a020', stat: '#7c8db5', unknown: '#9aa4b2', unswept: '#8b5cf6', accent: '#0b6bff',
       field: 'rgba(255,255,255,0.75)',
     }
     const glow = (c) => `0 0 6px ${c}30`
@@ -125,7 +125,7 @@ window.__ModuleLoader__.load({
     ]
 
     const slug = (s) => (s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-    const STATUS_LABEL = { pass: '通过', violation: '违规', warn: '待检查', stat: '仅统计', unknown: '暂无结论' }
+    const STATUS_LABEL = { pass: '通过', violation: '违规', warn: '待检查', stat: '仅统计', unknown: '暂无结论', unswept: '未覆盖' }
 
     /* ---------- 规则卡片 ---------- */
     const Card = ({ row, series, windowHours, bucket, findings, onTriage, model, open, onToggle, onRemove, onEdit, pending, onDetail }) => {
@@ -586,6 +586,8 @@ window.__ModuleLoader__.load({
       const [agents, setAgents] = React.useState(null)
       const [agentsEdit, setAgentsEdit] = React.useState(null)
       const [detail, setDetail] = React.useState(null)
+      const [conflicts, setConflicts] = React.useState(null)
+      const [conflictBusy, setConflictBusy] = React.useState(false)
 
       const load = React.useCallback(async () => {
         setBusy('load'); setErr('')
@@ -612,7 +614,7 @@ window.__ModuleLoader__.load({
         call('api/dsh-ruleset/agents').then((r) => { if (r.ok) setAgents(r.value) }).catch(() => {})
       }, [])
 
-      const s = data?.summary || { pass: 0, violation: 0, warn: 0, stat: 0, unknown: 0 }
+      const s = data?.summary || { pass: 0, violation: 0, warn: 0, stat: 0, unknown: 0, unswept: 0 }
       const rows = data?.rows || []
       const series = (bucket === 'week' ? data?.trendWeek : bucket === 'day' ? data?.trendDay : data?.trend) || data?.series || []
       const triage = async (key, status) => {
@@ -728,8 +730,11 @@ window.__ModuleLoader__.load({
           base && Object.keys(base).length
             ? `基线：已设（${Object.keys(base).length} 条，${String(Object.values(base)[0]?.at || Object.values(base)[0]?.savedAt || '').slice(0, 10)}）`
             : '基线：尚未设定'),
-                h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginBottom: 12 } },
-          [['通过', s.pass, C.pass], ['违规', s.violation, C.violation], ['待查', s.warn || 0, C.warn], ['统计', s.stat || 0, C.stat], ['未知', s.unknown, C.unknown]].map(([label, val, color]) =>
+        data && (data.source?.kind === 'none' || data.loadError) ? h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, color: C.muted, marginBottom: 10 } },
+          h('span', null, '还没有可用的 policy'),
+          h('button', { onClick: async () => { const r = await call('api/dsh-ruleset/starter'); if (r.ok) audit(rangeH); else setErr(r.error?.message || '写入失败') }, style: { fontSize: 10, padding: '2px 9px', borderRadius: 999, border: `1px solid ${C.accent}66`, background: 'transparent', color: C.accent, cursor: 'pointer' } }, '用示例模板开始')) : null,
+        h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginBottom: 12 } },
+          [['通过', s.pass, C.pass], ['违规', s.violation, C.violation], ['待查', s.warn || 0, C.warn], ['统计', s.stat || 0, C.stat], ['未知', s.unknown, C.unknown], ['未覆盖', s.unswept || 0, C.unswept]].map(([label, val, color]) =>
             h('div', { key: label, style: { border: `1px solid ${C.line}`, borderRadius: RAD.card, padding: '12px 14px', background: C.surface } },
               h('div', { style: { fontSize: T.micro, letterSpacing: '0.06em', textTransform: 'uppercase', color: C.muted, fontWeight: 500 } }, label),
               h('div', { style: { display: 'flex', alignItems: 'flex-end', gap: 8, marginTop: 6 } },
@@ -866,6 +871,19 @@ window.__ModuleLoader__.load({
                 h('pre', { style: { margin: '6px 0 0', whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: 10, maxHeight: 180, overflow: 'auto', color: C.muted } }, sec.text || ''))),
               h('div', { style: { fontSize: 10, color: agents.overCap ? C.violation : C.muted } },
                 agents.exists ? (agents.overCap ? `超过注入上限（${agents.cap} B），可能被截断` : '未超注入上限') : '还没有 AGENTS.md'),
+              agents.diagnostics ? h('details', { style: { fontSize: 10, color: C.muted, marginTop: 4 } },
+                h('summary', { style: { cursor: 'pointer' } }, `体检：死指针 ${agents.diagnostics.deadPointers.length} · 长行 ${agents.diagnostics.longLines.length} · 可机检 ${agents.diagnostics.machineCheckable.length}`),
+                (agents.diagnostics.deadPointers || []).map((d, i) => h('div', { key: 'dp' + i, style: { color: C.violation } }, `第 ${d.line} 行：${d.token}`)),
+                (agents.diagnostics.longLines || []).map((d, i) => h('div', { key: 'll' + i }, `第 ${d.line} 行过长（${d.chars} 字）`)),
+                (agents.diagnostics.machineCheckable || []).slice(0, 8).map((d, i) => h('div', { key: 'mc' + i }, `第 ${d.line} 行可机检（建议 ${d.bindType}）：${d.text.slice(0, 60)}`))) : null,
+              h('div', { style: { marginTop: 6 } },
+                h('button', { disabled: conflictBusy, onClick: async () => { setConflictBusy(true); try { const r = await call('api/dsh-ruleset/conflicts'); if (r.ok) setConflicts(r.value); else setConflicts({ conflicts: [], error: r.error?.message || '检查失败' }) } finally { setConflictBusy(false) } }, style: { fontSize: 10, padding: '2px 8px', borderRadius: 999, border: `1px solid ${C.line}`, background: 'transparent', color: C.muted, cursor: 'pointer' } }, conflictBusy ? '模型检查中…' : '检查与 policy 冲突（模型）')),
+              conflicts ? h('div', { style: { fontSize: 10, marginTop: 4 } },
+                conflicts.error ? h('div', { style: { color: C.violation } }, `冲突检查失败：${conflicts.error}`)
+                  : (conflicts.conflicts || []).length
+                    ? conflicts.conflicts.map((c, i) => h('div', { key: 'cf' + i, style: { color: C.violation, marginBottom: 2 } }, `${c.ruleId}：${c.quote} — ${c.reason}`))
+                    : h('div', { style: { color: C.muted } }, conflicts.skipped || '未发现冲突'))
+                : null,
               agentsEdit === null
                 ? h('button', { onClick: () => setAgentsEdit(agents.managed.content || ''), style: { fontSize: 10, padding: '2px 8px', borderRadius: 999, border: `1px solid ${C.line}`, background: 'transparent', color: C.muted, cursor: 'pointer' } }, '编辑托管段')
                 : h('div', { style: { display: 'grid', gap: 4 } },
