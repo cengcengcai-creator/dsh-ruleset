@@ -1,7 +1,7 @@
 # dsh-ruleset
 
 **把「工作纪律」变成可观测证据：一份 policy 同时驱动提示词注入与三值审计。**
-当前版本 `0.3.2`（npm 已发布；0.3.2 为文档版，仅更新 README）。
+当前版本 `0.3.5`（npm 已发布）。0.3.5 带来：默认注入、AGENTS.md 托管段管理与体检、模型冲突检查、未覆盖（unswept）状态、模型复核校准、门禁 CLI 与冒烟脚本、空态模板；详见下方「AGENTS.md 管理与审计增强」。
 
 > 审计的是 **agent 的行为**，不是插件的质量。插件规范请用 `PerryLink/dsh-standards`（ENTRY/FLOW/BOOST）。
 
