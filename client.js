@@ -127,7 +127,7 @@ window.__ModuleLoader__.load({
     const slug = (s) => (s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
     /* ---------- 规则卡片 ---------- */
-    const Card = ({ row, series, windowHours, bucket, findings, onTriage, model, open, onToggle, onRemove, onEdit, pending }) => {
+    const Card = ({ row, series, windowHours, bucket, findings, onTriage, model, open, onToggle, onRemove, onEdit, pending, onDetail }) => {
       const [hover, setHover] = React.useState(false)
       const color = C[row.status] || C.unknown
       const rates = series.map((s) => s.rules?.[row.id]?.rate ?? 0)
@@ -136,7 +136,7 @@ window.__ModuleLoader__.load({
         draggable: true,
         title: '可以拖到其他栏改变分级；点一下展开详情',
         onDragStart: (e) => { try { e.dataTransfer.setData('text/plain', row.id); e.dataTransfer.effectAllowed = 'move' } catch { /* ignore */ } },
-        onClick: onToggle,
+        onClick: () => onDetail(row),
         onMouseEnter: () => setHover(true),
         onMouseLeave: () => setHover(false),
         style: {
@@ -159,7 +159,7 @@ window.__ModuleLoader__.load({
           h('span', { style: { fontSize: T.body, fontWeight: 600, flex: 1, lineHeight: 1.35, letterSpacing: '-0.005em' } }, row.title || row.id),
           h('span', { style: { fontSize: T.micro, color, textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 500 } }, row.status),
           h('span', {
-            onClick: (e) => { e.stopPropagation(); onToggle() },
+            onClick: (e) => { e.stopPropagation(); onDetail(row) },
             title: '查看这条规则的审计清单与上下文',
             style: { fontSize: 11, color: C.accent, cursor: 'pointer', padding: '0 3px' },
           }, '查看审计清单'),
@@ -596,6 +596,7 @@ window.__ModuleLoader__.load({
       const [editing, setEditing] = React.useState(null)
       const [agents, setAgents] = React.useState(null)
       const [agentsEdit, setAgentsEdit] = React.useState(null)
+      const [detail, setDetail] = React.useState(null)
 
       const load = React.useCallback(async () => {
         setBusy('load'); setErr('')
@@ -824,7 +825,8 @@ window.__ModuleLoader__.load({
               style: { fontSize: 10, padding: '1px 8px', borderRadius: 999, border: `1px solid ${C.accent}66`, background: 'transparent', color: C.accent, cursor: 'pointer' },
             }, '采用') : null))) : null,
 
-        h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(220px, 1fr))', gap: 12, alignItems: 'start' } },
+        h('div', { style: { fontSize: T.body, fontWeight: 600, marginBottom: 6 } }, 'Policy 规则（插件注入 · systemPrompt）'),
+        h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(240px, 1fr))', gap: 12, alignItems: 'start' } },
           [['redline', '红线', C.violation], ['hard', '硬约束', C.warn], ['soft', '软规则', C.stat]].map(([tier, label, color]) => {
             const list = rows.filter((r) => (r.tier || 'hard') === tier)
             return h('section', {
@@ -850,7 +852,7 @@ window.__ModuleLoader__.load({
                 list.map((r) => h(Card, {
                   key: r.id, row: r, series, windowHours: data?.windowHours || rangeH, bucket, findings: data?.findings || [],
                   model: (judge?.results || []).find((x) => x.id === r.id) || null,
-                  open: Boolean(open[r.id]), pending: pending === r.id,
+                  open: false, pending: pending === r.id, onDetail: (row) => setDetail(row),
                   onEdit: (row) => setEditing(row),
                   onToggle: () => setOpen((o) => ({ ...o, [r.id]: !o[r.id] })),
                   onTriage: triage,
@@ -858,7 +860,8 @@ window.__ModuleLoader__.load({
                 })),
                 h(AddCard, { key: '__add_' + tier, preds, tier, onDone: () => { audit() } })))
           })),
-          h('section', { key: 'agents', style: { border: `1px solid ${C.line}`, borderRadius: RAD.card, padding: 10, background: 'rgba(255,255,255,0.35)' } },
+        h('div', { style: { fontSize: T.body, fontWeight: 600, margin: '4px 0 6px' } }, 'AGENTS.md（宿主注入 · user 消息）'),
+        h('section', { key: 'agents', style: { border: `1px solid ${C.line}`, borderRadius: RAD.card, padding: 10, background: 'rgba(255,255,255,0.35)' } },
             h('div', { style: { display: 'flex', alignItems: 'baseline', gap: 6, marginBottom: 8 } },
               h('span', { style: { width: 8, height: 8, borderRadius: 4, background: C.accent } }),
               h('strong', { style: { fontSize: T.body } }, 'AGENTS.md'),
@@ -879,6 +882,30 @@ window.__ModuleLoader__.load({
                       h('button', { onClick: async () => { const r = await call('api/dsh-ruleset/agents-save', { content: agentsEdit }); if (r.ok) { setErr(''); setAgentsEdit(null); const a = await call('api/dsh-ruleset/agents'); if (a.ok) setAgents(a.value) } else setErr(r.error?.message || '保存失败') }, style: { fontSize: 10, padding: '2px 8px', borderRadius: 999, border: `1px solid ${C.accent}66`, background: 'transparent', color: C.accent, cursor: 'pointer' } }, '保存托管段（写前备份）'),
                       h('button', { onClick: () => setAgentsEdit(null), style: { fontSize: 10, padding: '2px 8px', borderRadius: 999, border: `1px solid ${C.line}`, background: 'transparent', color: C.muted, cursor: 'pointer' } }, '取消'))))
             : h('div', { style: { fontSize: 10, color: C.muted } }, '加载中…')),
+        detail ? h('div', { onClick: () => setDetail(null), style: { position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.45)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center' } },
+          h('div', { onClick: (e) => e.stopPropagation(), style: { width: 620, maxWidth: '92vw', maxHeight: '82vh', overflow: 'auto', background: C.canvas, color: C.text, borderRadius: 14, padding: 18, boxShadow: '0 20px 60px rgba(0,0,0,0.3)' } },
+            h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 } },
+              h('strong', { style: { fontSize: 16, flex: 1 } }, detail.title || detail.id),
+              h('span', { style: { fontSize: 11, padding: '1px 8px', borderRadius: 999, border: `1px solid ${C[detail.status] || C.unknown}`, color: C[detail.status] || C.unknown } }, detail.status),
+              h('button', { onClick: () => setDetail(null), style: { fontSize: 11, padding: '2px 9px', borderRadius: 999, border: `1px solid ${C.line}`, background: 'transparent', color: C.muted, cursor: 'pointer' } }, '关闭')),
+            h('div', { style: { fontSize: 13, marginBottom: 8 } },
+              detail.base ? `最近 ${detail.base} 次可检查情况里，命中 ${detail.hits} 次（${Math.round(((detail.hits || 0) / detail.base) * 100)}%）` : '窗口内没有可检查的记录，暂时看不出结论'),
+            detail.text ? h('div', { style: { fontSize: 12, marginBottom: 6, lineHeight: 1.6 } }, h('strong', null, '这条规则要求：'), detail.text) : null,
+            detail.detail ? h('div', { style: { fontSize: 12, marginBottom: 6, color: C.muted } }, `审计结果：${detail.detail}`) : null,
+            h('div', { style: { fontSize: 12, fontWeight: 600, margin: '10px 0 4px' } }, '最近的证据'),
+            (detail.samples || []).length
+              ? (detail.samples || []).map((s, i) => h('div', { key: i, style: { fontSize: 11.5, padding: '5px 0', borderTop: `1px dashed ${C.line}` } },
+                  h('div', { style: { color: C.muted, fontSize: 10 } }, [s.at ? new Date(s.at).toLocaleString() : '', s.session ? `会话 ${String(s.session).slice(0, 8)}` : ''].filter(Boolean).join(' · ')),
+                  s.cmd ? h('div', { style: { fontFamily: 'ui-monospace, monospace', wordBreak: 'break-word' } }, `命令：${String(s.cmd).slice(0, 240)}`) : null,
+                  s.file ? h('div', { style: { wordBreak: 'break-all' } }, `文件：${s.file}`) : null,
+                  s.user ? h('div', { style: { color: C.muted } }, `用户：${String(s.user).slice(0, 120)}`) : null))
+              : h('div', { style: { fontSize: 12, color: C.muted } }, '窗口内没有命中证据'),
+            h('details', { style: { marginTop: 12, fontSize: 11, color: C.muted } },
+              h('summary', null, '技术细节（不关心可跳过）'),
+              h('div', null, `规则 ID：${detail.id} · 判定方式：${(detail.bindTypes || []).join(' + ') || '无'} · 审计对象：${detail.object || '-'}`),
+              detail.explain ? h('div', null, `判定说明：${detail.explain}`) : null,
+              detail.z !== undefined ? h('div', null, `与基线的差异强度：${detail.z}`) : null)
+          )) : null,
         h('div', { style: { marginTop: 12, fontSize: 10, color: C.muted } },
           data?.facts ? `${data.facts.sessions} 会话 · ${data.facts.turns} 轮 · ${data.facts.commands} 命令` : ''),
       )
