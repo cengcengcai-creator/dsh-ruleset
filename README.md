@@ -1,7 +1,7 @@
 # dsh-ruleset
 
 **Turn working rules into observable evidence: one policy drives both prompt injection and three-value auditing.**
-Current version `0.3.2` (published on npm; 0.3.2 is a docs-only release).
+Current version `0.3.5` (published on npm). 0.3.5 adds: default injection, AGENTS.md managed-block editing and diagnostics, model conflict checks, the unswept status, model-judge calibration, gate CLI and smoke script, and a starter template; see "AGENTS management & audit improvements" below.
 
 > It audits **agent behaviour**, not plugin quality. For plugin conformance use `PerryLink/dsh-standards` (ENTRY/FLOW/BOOST).
 
