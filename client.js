@@ -141,6 +141,7 @@ window.__ModuleLoader__.load({
         onMouseLeave: () => setHover(false),
         style: {
           position: 'relative',
+          zIndex: open ? 999 : 'auto',
           borderStyle: 'solid',
           borderTopWidth: 1, borderRightWidth: 1, borderBottomWidth: 1, borderLeftWidth: 3,
           borderTopColor: hover ? C.lineStrong : C.line,
@@ -148,7 +149,7 @@ window.__ModuleLoader__.load({
           borderBottomColor: hover ? C.lineStrong : C.line,
           borderLeftColor: color,
           borderRadius: RAD.card,
-          backgroundImage: `${tint(color)}, ${hover ? 'linear-gradient(rgba(255,255,255,0.9), rgba(255,255,255,0.9))' : 'linear-gradient(rgba(255,255,255,0.55), rgba(255,255,255,0.55))'}`,
+          backgroundImage: open ? 'linear-gradient(rgba(255,255,255,1), rgba(255,255,255,1))' : `${tint(color)}, ${hover ? 'linear-gradient(rgba(255,255,255,0.9), rgba(255,255,255,0.9))' : 'linear-gradient(rgba(255,255,255,0.55), rgba(255,255,255,0.55))'}`,
           backdropFilter: 'blur(14px) saturate(1.4)', WebkitBackdropFilter: 'blur(14px) saturate(1.4)',
           padding: '11px 12px 10px 13px', cursor: 'pointer',
           boxShadow: hover ? '0 6px 18px rgba(20,30,45,0.10)' : '0 1px 2px rgba(20,30,45,0.05)',
@@ -899,7 +900,7 @@ window.__ModuleLoader__.load({
             (detail.samples || []).length
               ? (detail.samples || []).map((s, i) => h('div', { key: i, style: { fontSize: 11.5, padding: '5px 0', borderTop: `1px dashed ${C.line}` } },
                   h('div', { style: { color: C.muted, fontSize: 10 } }, [s.at || '', s.session ? `会话 ${String(s.session).slice(0, 8)}` : ''].filter(Boolean).join(' · ')),
-                  s.user ? h('div', null, `当时你说：${String(s.user).slice(0, 80)}`) : null,
+                  s.user ? h('div', { style: { whiteSpace: 'pre-wrap', wordBreak: 'break-word' } }, `当时你说：${String(s.user)}`) : null,
                   s.cmd ? h('div', null, '当时执行了一条命令（展开下面的原始记录可查看）') : s.file ? h('div', null, `涉及文件：${String(s.file).split('/').pop()}`) : null,
                   h('details', { style: { marginTop: 2 } }, h('summary', { style: { fontSize: 10, color: C.muted, cursor: 'pointer' } }, '查看原始记录'),
                     s.cmd ? h('div', { style: { fontFamily: 'ui-monospace, monospace', fontSize: 10, wordBreak: 'break-word' } }, s.cmd) : null,
