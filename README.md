@@ -196,3 +196,18 @@ Developed by an **AI agent** through real operation and correction against failu
 
 1. [awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) (security, merged)
 2. [kejixiaoliang/awesome-dsh-plugins](https://github.com/kejixiaoliang/awesome-dsh-plugins/pull/223) (PR pending)
+
+
+## AGENTS management & audit improvements (0.3.5)
+
+- **AGENTS column**: right-hand column with per-section cards (expandable full text), labelled "host-injected · user message", shows bytes / injector cap (`maxBytes`) and an overflow warning
+- **Managed-block editor**: only reads/writes between `<!-- dsh-ruleset:begin --> … <!-- dsh-ruleset:end -->`; every write backs up to `.ruleset/backups/agents-*.md`
+- **AGENTS diagnostics**: dead pointers, long lines, machine-checkable sentence suggestions (proposals only)
+- **Cross-source conflicts (model)**: button asks the model whether AGENTS and policy directly contradict
+- **unswept status**: mechanical rule with zero denominator reports `unswept` instead of pass
+- **Audit modal**: clicking a rule card still expands its details; "查看审计清单" opens a standalone plain-language modal, raw commands folded
+- **Model-judge calibration**: accumulated verdicts give historical consistency (not kappa / accuracy)
+- **Gate CLI**: `node scripts/audit.mjs --fail-on=violation` (exit 0/1, unknown never fails by default)
+- **Smoke script**: `node scripts/smoke.mjs`
+- **Empty state**: "用示例模板开始" creates a starter policy when none exists
+- **Compat layer**: `lib/compat.js` centralises host API calls
