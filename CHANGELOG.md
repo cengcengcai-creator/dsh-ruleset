@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.5
+
+- **改名**：`summary.judgeRate` → `summary.decidedRate`（它算的是非 unknown 行占比，不是模型复核比例）；面板兼容旧快照
+- **分母显示**：报告中每条规则显示 `命中/可判定总量`，分母为 0 显式标 `n/a（分母为 0）`；面板同步
+- **自省行**：每次审计在报告末尾输出「本轮发现 N 条 / 新增 A / 跳过重复 R / 合并重复 M（键累计 K）」；快照新增 `introspection` 字段
+- **宿主 API 收口**：新增 `lib/compat.js`（section / tool / fetch route / event 四类调用集中）
+- **冒烟脚本**：`scripts/smoke.mjs` —— Node 版本、模块加载、规则源、状态文件、可选路由探测，退出码 0/1
+
 ## 0.3.4
 
 注入能力并入插件本身，并加版本更新提示。
