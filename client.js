@@ -170,7 +170,7 @@ window.__ModuleLoader__.load({
           }, pending ? '确认删除?' : '×')),
         h('div', { style: { display: 'flex', alignItems: 'flex-end', gap: 8, marginTop: 6 } },
           h('span', { style: { fontSize: 20, fontWeight: 600, lineHeight: 1, fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.02em' } }, rate === null ? '–' : `${rate}%`),
-          h('span', { style: { fontSize: T.micro, color: C.muted, paddingBottom: 2 } }, row.base ? `命中 ${row.hits} / 样本 ${row.base}` : '窗口内无样本'),
+          h('span', { style: { fontSize: T.micro, color: C.muted, paddingBottom: 2 } }, row.base ? `命中 ${row.hits} / 可判定 ${row.base}` : 'n/a（分母为 0）'),
           row.z !== undefined ? h('span', {
             style: { fontSize: T.micro, paddingBottom: 2, color: row.z < -1.96 ? C.violation : row.z > 1.96 ? C.pass : C.muted },
           }, row.z < -1.96 ? `比基线明显变差（强度 ${Math.abs(row.z)}）` : row.z > 1.96 ? `比基线明显变好（强度 ${row.z}）` : `与基线无明显变化（强度 ${Math.abs(row.z)}）`) : null,
@@ -790,7 +790,7 @@ window.__ModuleLoader__.load({
             [
               ['可判 / 半可判 / 不可判', `${hyg.evidence?.ok ?? '-'} / ${hyg.evidence?.weak ?? '-'} / ${hyg.evidence?.none ?? '-'}`],
               ['判据覆盖率', `${Math.round((hyg.coverage?.rate || 0) * 100)}%（红线 ${hyg.coverage?.byTier?.redline?.withBind ?? 0}/${hyg.coverage?.byTier?.redline?.total ?? 0}）`],
-              ['本窗口判定率', `${Math.round((data?.summary?.judgeRate || 0) * 100)}%`],
+              ['本窗口判定率', `${Math.round(((data?.summary?.decidedRate ?? data?.summary?.judgeRate) || 0) * 100)}%`],
             ].map(([label, val]) => h('div', { key: label, style: { border: `1px solid ${C.line}`, borderRadius: 8, padding: '6px 8px', background: 'rgba(255,255,255,0.6)' } },
               h('div', { style: { fontSize: 9, color: C.muted } }, label),
               h('div', { style: { fontSize: 13, fontWeight: 600 } }, val)))) : null,
