@@ -2,6 +2,11 @@
 
 ## 0.3.5
 
+- **AGENTS 管理**：新增 `lib/agents.js`（只读写托管段 `<!-- dsh-ruleset:begin/end -->`，写前备份）+ 路由 `/agents`、`/agents-save`；面板新增第四列「AGENTS.md」卡片（章节、字节/上限、托管标记、编辑器、超限警告）
+- **规则卡片**：新增「查看审计清单」按钮，展开证据/上下文（最多 10 条）
+- **declare-first 转审批**：宿主 `session/event` 跟踪每轮是否先声明，未声明时 pre-execute 返回 `ask`
+- **模型复核校准**：`lib/calibration.js` 累积历史复核结果算一致性（非 kappa/准确率）
+- **maxBytes**：注入器上限改为也能从 dsh-base 配置读取（实测 65536）
 - **schema 与一致性**：`policy.rules[].object`（command/file/turn/session/record）与 `observe.denominator` / `observe.thresholdSource` 可选字段；hygiene 报告缺分母/缺阈值来源/与 AGENTS 重复的规则，以及宿主 `maxBytes` 与 AGENTS 字节数
 - **避让**：`avoidWhenBundles`（探测到的 profile 若装了指定注入插件则自动 off）
 - **门禁 CLI**：`scripts/audit.mjs --fail-on=violation,warn`（退出码 0/1；unknown 默认不计失败）
