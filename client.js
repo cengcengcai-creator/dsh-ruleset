@@ -726,7 +726,11 @@ window.__ModuleLoader__.load({
             }, '备份与回滚'),
             btn('重新审计', () => audit(rangeH), 'audit'), btn('刷新', load, 'load'))),
 
-        h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginBottom: 12 } },
+        h('div', { style: { fontSize: 10, color: C.muted, marginBottom: 8 } },
+          base && Object.keys(base).length
+            ? `基线：已设（${Object.keys(base).length} 条，${String(Object.values(base)[0]?.at || Object.values(base)[0]?.savedAt || '').slice(0, 10)}）`
+            : '基线：尚未设定'),
+                h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginBottom: 12 } },
           [['通过', s.pass, C.pass], ['违规', s.violation, C.violation], ['待查', s.warn || 0, C.warn], ['统计', s.stat || 0, C.stat], ['未知', s.unknown, C.unknown]].map(([label, val, color]) =>
             h('div', { key: label, style: { border: `1px solid ${C.line}`, borderRadius: RAD.card, padding: '12px 14px', background: C.surface } },
               h('div', { style: { fontSize: T.micro, letterSpacing: '0.06em', textTransform: 'uppercase', color: C.muted, fontWeight: 500 } }, label),
