@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.6
+
+- **declare-first 豁免**：守卫与审计同口径
+  - 只读工具（read/grep/glob/ls/list 等）不计数、不审批
+  - `maxExemptCalls`（默认 2）内的动手操作直接放行；第 3 次起仍未声明才转审批
+  - `planPattern` 现在真正生效：assistant 文本命中才算已声明
+  - 用户显式豁免关键词（查一下/看一下/直接做/不用声明等）本轮跳过
+  - 不做固定时间窗；新用户指令（turn/start）重置
+- 审计 predicate 同步：只读不计、按 `preCallText` 匹配 `planPattern`、用户豁免词按轮生效
+- 测试：新增 3 条 declare-first 守卫/审计测试（25 → 28）
+
 ## 0.3.5
 
 - **unswept**：机械判据分母为 0 → `unswept`（未覆盖），汇总与面板新增该状态
