@@ -1,7 +1,7 @@
 # dsh-ruleset
 
 **把「工作纪律」变成可观测证据：一份 policy 同时驱动提示词注入与三值审计。**
-当前版本 `0.3.5`（npm 已发布）。0.3.5 带来：默认注入、AGENTS.md 托管段管理与体检、模型冲突检查、未覆盖（unswept）状态、模型复核校准、门禁 CLI 与冒烟脚本、空态模板；详见下方「AGENTS.md 管理与审计增强」。
+当前版本 `0.3.7`（本地开发版，待发布 npm）。0.3.7 把 declare-first 改为“未声明就拒绝本次工具调用、提示模型先补计划”的过程纪律（不再占用人工审批），审批只来自 policy 中 `requireApproval` 的高风险动作并带脱敏命令摘要；参数与审计口径同步。0.3.5 带来：默认注入、AGENTS.md 托管段管理与体检、模型冲突检查、未覆盖（unswept）状态、模型复核校准、门禁 CLI 与冒烟脚本、空态模板。
 
 > 审计的是 **agent 的行为**，不是插件的质量。插件规范请用 `PerryLink/dsh-standards`（ENTRY/FLOW/BOOST）。
 
@@ -242,6 +242,14 @@ ruleset_audit { window_hours: 720 }
 1. [awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)（security 分类，已合并）
 2. [kejixiaoliang/awesome-dsh-plugins](https://github.com/kejixiaoliang/awesome-dsh-plugins/pull/223)（PR 待审）
 
+
+## 审批与声明（0.3.7）
+
+- **declare-first 是过程纪律**：未命中 `planPattern` 的首次非豁免工具调用返回 `deny`，模型补声明后重试即可，不弹人工审批
+- **策略参数来自 policy**：`enforce: deny | remind | off`、`maxExemptCalls`、`planPattern`、`exemptTools`、`exemptWords` 全部在 bind 中声明
+- **审批只看风险动作**：只有 policy 中带 `requireApproval` 的模式会触发 `ask`，reason 带脱敏后的命令摘要
+- **审计同口径**：read/工具豁免、声明匹配、审批记录按同一套 policy 字段判定；聊天里的“推吧/同意”不再替代 DSH 审批记录
+- **红线硬阻止**：`enforce: deny` 的凭据/隐私等绝对禁止规则直接阻止，不回显命令，也不进入人工审批
 
 ## AGENTS.md 管理与审计增强（0.3.5）
 

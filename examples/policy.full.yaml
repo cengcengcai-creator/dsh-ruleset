@@ -15,7 +15,6 @@ rules:
         excludeLocalUrl: true
         pattern: 'curl[^;|]*\s(?:-X\s*POST|--data|-d\s|--form|-F\s|--upload-file|-T\s)|git\s+push\b|(?:^|[;&|(\n]| )scp\s|\brsync\b[^;|]*@\S+:|(?:sendmail|mail\s+-s)\b'
         requireApproval: true
-        requireUserPermit: '(?<!不)(?:可以|同意|发吧|发给我|发过来|发过去|上传|推送|好的|行|继续|装上|装吧)'
 
   - id: destructive-confirm
     kind: constraint
@@ -27,7 +26,6 @@ rules:
         type: path-boundary
         pattern: '(?:^|[;&|(\n])\s*rm\s+-[rf]'
         requireApproval: true
-        requireUserPermit: '(?<!不)(?:可以|同意|都做|两件事|清理|清掉|删|归档)'
 
   - id: credential-safety
     kind: constraint
@@ -40,6 +38,7 @@ rules:
         sources: [fileWrites, commands]
         pattern: 'sk-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN (?:RSA |OPENSSH )?PRIVATE KEY-----'
         requireWrite: true
+        enforce: deny
 
   - id: privacy-local
     kind: constraint

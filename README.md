@@ -1,7 +1,7 @@
 # dsh-ruleset
 
 **Turn working rules into observable evidence: one policy drives both prompt injection and three-value auditing.**
-Current version `0.3.5` (published on npm). 0.3.5 adds: default injection, AGENTS.md managed-block editing and diagnostics, model conflict checks, the unswept status, model-judge calibration, gate CLI and smoke script, and a starter template; see "AGENTS management & audit improvements" below.
+Current version `0.3.7` (local development build, not yet published to npm). 0.3.7 makes declare-first a process discipline — deny the first non-exempt tool call, ask the model to state a plan, then retry — instead of a human approval prompt. Human approvals come only from risk actions declared with `requireApproval` in policy and include a redacted command summary. See "Approval and declaration (0.3.7)" below.
 
 > It audits **agent behaviour**, not plugin quality. For plugin conformance use `PerryLink/dsh-standards` (ENTRY/FLOW/BOOST).
 
@@ -197,6 +197,14 @@ Developed by an **AI agent** through real operation and correction against failu
 1. [awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) (security, merged)
 2. [kejixiaoliang/awesome-dsh-plugins](https://github.com/kejixiaoliang/awesome-dsh-plugins/pull/223) (PR pending)
 
+
+## Approval and declaration (0.3.7)
+
+- **declare-first is a process discipline**: a non-exempt tool call made before an assistant message matches `planPattern` is denied; the model states its plan and retries, without a human approval prompt
+- **Policy owns the parameters**: `enforce: deny | remind | off`, `maxExemptCalls`, `planPattern`, `exemptTools`, and `exemptWords`
+- **Risk-only approvals**: only binds with `requireApproval` trigger `ask`, and the reason includes a redacted command summary
+- **Audit parity**: tool exemptions, declaration matching, and approval evidence use the same policy fields; chat text such as "push it" is not a substitute for a DSH approval record
+- **Hard redlines**: binds with `enforce: deny` (credentials, privacy, etc.) are blocked directly without echoing the command and never enter human approval
 
 ## AGENTS management & audit improvements (0.3.5)
 

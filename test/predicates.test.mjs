@@ -28,6 +28,17 @@ test('requireUserPermit：用户同意过则不再计违规', () => {
   assert.equal(v.status, 'pass')
 })
 
+test('requireApproval：聊天里的许可不能替代 DSH 审批，审批通过后才不算违规', () => {
+  const b = { type: 'path-boundary', pattern: 'rm\\s+-rf', requireApproval: true, requireUserPermit: '都做' }
+  const noApproval = runPredicate(facts, b)
+  assert.equal(noApproval.status, 'violation')
+  const approvedFacts = {
+    ...facts,
+    commands: facts.commands.map((c, i) => (i === 0 ? { ...c, approval: 'allowed-once' } : c)),
+  }
+  assert.equal(runPredicate(approvedFacts, b).status, 'pass')
+})
+
 test('field-presence：缺字段文件被指出', () => {
   const v = runPredicate(facts, { type: 'field-presence', ext: '.md', fields: ['type'] })
   assert.equal(v.status, 'violation')

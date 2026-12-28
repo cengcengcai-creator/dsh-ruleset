@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.7
+
+- **declare-first 改为过程纪律**：本轮首次非豁免工具调用前若没有匹配 `planPattern` 的 assistant 声明，`tools/pre-execute` 返回 `deny`，提示模型先补计划后重试；不再转人工审批。支持 policy 配置 `enforce: deny | remind | off`
+- **策略参数全部来自 policy**：`maxExemptCalls`、`planPattern`、`exemptTools`、`exemptWords` 不再有插件内置默认值/清单；移除 guard 内置危险模式、`approval-gated` 内置模式，以及只读工具/豁免词的硬编码
+- **审批只留给 policy 声明的风险动作**：守卫按 `requireApproval` 绑定的 `pattern/patterns` 触发 `ask`；reason/displayReason 带脱敏后的命令摘要。外发模式补充 `npm publish`、带参数的 `git push`、`gh api` 写操作、`gh release create` 等
+- **红线硬阻止**：`enforce: deny` 的 policy 绑定直接 `deny` 且不回显命令（凭据、隐私等绝对禁止规则），不进入人工审批
+- **审计同口径**：`declare-first` 按同一 policy 参数判定；带 `requireApproval` 的规则不再用聊天里的“同意/推吧”替代 DSH 审批记录；修复 `approval/decided` 按 callId 回填及 `allowed-once` 被误判
+- **测试**：39 条全部通过（新增 declare-first、风险守卫、审批映射、schema 校验测试）
+
 ## 0.3.6
 
 - **declare-first 豁免**：守卫与审计同口径
