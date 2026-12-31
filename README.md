@@ -1,7 +1,7 @@
 # dsh-ruleset
 
 **Turn working rules into observable evidence: one policy drives both prompt injection and three-value auditing.**
-Current version `0.3.7` (published on npm). 0.3.7 makes declare-first a process discipline — deny the first non-exempt tool call, ask the model to state a plan, then retry — instead of a human approval prompt. Human approvals come only from risk actions declared with `requireApproval` in policy and include a redacted command summary. See "Approval and declaration (0.3.7)" below.
+Current version `0.3.8` (not yet published to npm). 0.3.8 fixes declare-first false denials and audit misses caused by reading the wrong field of DSH 0.4 `assistant/message` events. 0.3.7 makes declare-first a process discipline — deny the first non-exempt tool call, ask the model to state a plan, then retry — instead of a human approval prompt. Human approvals come only from risk actions declared with `requireApproval` in policy and include a redacted command summary. See "Approval and declaration (0.3.7)" below.
 
 > It audits **agent behaviour**, not plugin quality. For plugin conformance use `PerryLink/dsh-standards` (ENTRY/FLOW/BOOST).
 

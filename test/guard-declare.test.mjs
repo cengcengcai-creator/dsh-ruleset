@@ -61,6 +61,32 @@ test('只读工具按 policy 豁免；首次动手未声明直接 deny，补计�
   assert.equal((await pre(tool('bash'), allow)).kind, 'allow')
 })
 
+test('真实 DSH v4 事件：从 data.message.content 读取 text 块作为计划', async () => {
+  const { pre, emit } = harness()
+  emit('session/event', { id: 's1' }, { type: 'turn/start' })
+  emit('session/event', { id: 's1' }, {
+    type: 'assistant/message',
+    data: {
+      turn: 1, step: 1, stream: [],
+      message: { role: 'assistant', content: [
+        { type: 'reasoning', text: '内部推理不应算声明' },
+        { type: 'text', text: '计划：先看目录再改' },
+      ] },
+    },
+  })
+  assert.equal((await pre(tool('bash'), allow)).kind, 'allow')
+})
+
+test('只有 reasoning 没有 text 的计划不算声明', async () => {
+  const { pre, emit } = harness()
+  emit('session/event', { id: 's1' }, { type: 'turn/start' })
+  emit('session/event', { id: 's1' }, {
+    type: 'assistant/message',
+    data: { message: { role: 'assistant', content: [{ type: 'reasoning', text: '计划：先看目录再改' }] } },
+  })
+  assert.equal((await pre(tool('bash'), allow)).kind, 'deny')
+})
+
 test('maxExemptCalls 由 policy 决定：设为 2 时第三次才 deny', async () => {
   const b = bind().replace('maxExemptCalls: 0', 'maxExemptCalls: 2')
   const { pre, emit } = harness(policy(b))

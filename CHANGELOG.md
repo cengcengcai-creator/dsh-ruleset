@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.8
+
+- **修复 DSH 0.4 事件解析**：`assistant/message` 的正文位于 `data.message.content`，守卫与 facts 现在优先读取该字段并兼容旧的 `data.content`
+- **只读 text 块**：忽略 `reasoning` 块，避免把内部推理误当成已声明计划
+- **修复 declare-first 误拒绝**：真实会话中的“计划：…”文本现在能被守卫识别，不再第一次动手就错误返回 deny
+- **修复审计漏读**：`facts.preCallText` 能捕获真实计划文本，declare-first 与 explain-first 审计恢复有效
+- **测试**：新增真实 DSH v4 事件结构的守卫、facts 与审计回归测试（43 条全部通过）
+
 ## 0.3.7
 
 - **declare-first 改为过程纪律**：本轮首次非豁免工具调用前若没有匹配 `planPattern` 的 assistant 声明，`tools/pre-execute` 返回 `deny`，提示模型先补计划后重试；不再转人工审批。支持 policy 配置 `enforce: deny | remind | off`
